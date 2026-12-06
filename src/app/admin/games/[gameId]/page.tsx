@@ -7,6 +7,7 @@ import { GameSessionControls } from "@/components/admin/game-session-controls";
 import { PresetTeamManager } from "@/components/admin/preset-team-manager";
 import { QuestionEditor } from "@/components/admin/question-editor";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { AutoRefresh } from "@/components/live/auto-refresh";
 import { requireRole } from "@/lib/auth-guards";
 import { prisma } from "@/lib/prisma";
 
@@ -116,13 +117,25 @@ export default async function AdminGamePage({
         `${game.questions.length} question${game.questions.length === 1 ? "" : "s"} in this game`,
       ]}
     >
+      <AutoRefresh intervalMs={5000} />
       <div className="space-y-8">
-        <Link
-          href="/admin"
-          className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-900 sm:w-auto"
-        >
-          Back to all games
-        </Link>
+        <div className="flex flex-wrap gap-3">
+          <Link
+            href="/admin"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-stone-300 px-4 py-2 text-sm font-medium text-stone-900 sm:w-auto"
+          >
+            Back to all games
+          </Link>
+          <Link
+            href={`/admin/games/${game.id}/screen`}
+            target="_blank"
+            rel="noopener"
+            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-stone-950 px-4 py-2 text-sm font-medium text-white sm:w-auto"
+            style={{ color: "#fff" }}
+          >
+            Open projector screen
+          </Link>
+        </div>
 
         <section className="grid gap-4 md:grid-cols-3">
           <article className="rounded-2xl border border-stone-200 bg-white p-4">
