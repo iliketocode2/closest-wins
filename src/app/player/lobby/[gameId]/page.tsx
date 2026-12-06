@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { AutoRefresh } from "@/components/live/auto-refresh";
 import { ActiveQuestionPanel } from "@/components/player/active-question-panel";
 import { RevealedAnswerPanel } from "@/components/player/revealed-answer-panel";
 import { ScoreboardPanel } from "@/components/player/scoreboard-panel";
@@ -151,6 +152,7 @@ export default async function PlayerLobbyPage({
         `Lobby status: ${membership.game.status}`,
       ]}
     >
+      <AutoRefresh intervalMs={5000} />
       <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-5">
           <section className="min-w-0 rounded-[1.75rem] border border-stone-200 bg-white p-5 sm:p-6">

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActiveQuestionPanel } from "@/components/player/active-question-panel";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { AutoRefresh } from "@/components/live/auto-refresh";
 import { RevealedAnswerPanel } from "@/components/player/revealed-answer-panel";
 import { ScoreboardPanel } from "@/components/player/scoreboard-panel";
 import { SubmitGuessForm } from "@/components/player/submit-guess-form";
@@ -174,6 +175,7 @@ export default async function PlayerGamePage({
         `Current status: ${membership.game.status}`,
       ]}
     >
+      <AutoRefresh intervalMs={4000} />
       <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-5">
           {joinStatus === "already-joined" ? (
@@ -211,6 +213,7 @@ export default async function PlayerGamePage({
           <ActiveQuestionPanel activeQuestion={activeQuestion}>
             {activeQuestion ? (
               <SubmitGuessForm
+                key={activeQuestion.id}
                 gameId={membership.game.id}
                 questionId={activeQuestion.id}
                 existingGuess={activeQuestion.guesses[0]?.value ?? null}
@@ -234,8 +237,8 @@ export default async function PlayerGamePage({
               Visit the lobby to see the full list of participating teams.
             </li>
             <li className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
-              The active question card above updates whenever the host opens the
-              next round.
+              This page updates automatically whenever the host opens, closes,
+              or reveals a round.
             </li>
           </ul>
           <div className="mt-5 flex flex-wrap gap-3">

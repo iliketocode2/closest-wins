@@ -41,8 +41,8 @@ export function ActiveQuestionPanel({
             Waiting for the next round
           </h2>
           <p className="mt-3 max-w-2xl text-base leading-8 text-stone-700">
-            No question is live right now. Stay on this page and refresh when
-            the host moves the next round into play.
+            No question is live right now. Stay on this page. It updates
+            automatically when the host opens the next round.
           </p>
         </>
       )}
