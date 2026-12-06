@@ -1,5 +1,6 @@
 "use server";
 
+import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
@@ -16,6 +17,14 @@ import {
 
 function hasFieldErrors(fieldErrors: Record<string, string[]>) {
   return Object.keys(fieldErrors).length > 0;
+}
+
+// True when a concurrent request already inserted the same unique row.
+function isUniqueViolation(error: unknown) {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === "P2002"
+  );
 }
 
 function buildErrorState(
@@ -101,35 +110,49 @@ export async function createTeam(
     });
   }
 
-  const team = await prisma.$transaction(async (tx) => {
-    await tx.teamMembership.create({
-      data: {
-        gameId: game.id,
-        teamId: selectedTeam.id,
-        userId: player.id,
-      },
-    });
+  let team: { id: string } | null = null;
 
-    if (!selectedTeam.captainId) {
-      await tx.team.update({
+  try {
+    team = await prisma.$transaction(async (tx) => {
+      await tx.teamMembership.create({
+        data: {
+          gameId: game.id,
+          teamId: selectedTeam.id,
+          userId: player.id,
+        },
+      });
+
+      if (!selectedTeam.captainId) {
+        await tx.team.update({
+          where: {
+            id: selectedTeam.id,
+          },
+          data: {
+            captainId: player.id,
+          },
+        });
+      }
+
+      return tx.team.findUniqueOrThrow({
         where: {
           id: selectedTeam.id,
         },
-        data: {
-          captainId: player.id,
+        select: {
+          id: true,
         },
       });
-    }
-
-    return tx.team.findUniqueOrThrow({
-      where: {
-        id: selectedTeam.id,
-      },
-      select: {
-        id: true,
-      },
     });
-  });
+  } catch (error) {
+    // A double-tap can race past the membership check above. Keep redirect
+    // outside the catch because redirect() works by throwing.
+    if (!isUniqueViolation(error)) {
+      throw error;
+    }
+  }
+
+  if (!team) {
+    redirect(`/player/games/${game.id}?status=already-joined`);
+  }
 
   revalidatePath("/player");
   redirect(`/player/games/${game.id}?team=${team.id}`);
@@ -191,14 +214,28 @@ export async function submitGuess(
     );
   }
 
-  await prisma.guess.create({
-    data: {
-      questionId: question.id,
-      teamId: membership.teamId,
-      userId: player.id,
-      value: guess,
-    },
-  });
+  try {
+    await prisma.guess.create({
+      data: {
+        questionId: question.id,
+        teamId: membership.teamId,
+        userId: player.id,
+        value: guess,
+      },
+    });
+  } catch (error) {
+    // Two teammates submitting at the same moment both pass the check above.
+    if (isUniqueViolation(error)) {
+      return buildErrorState(
+        "Your team already submitted a guess for this round.",
+        {
+          guess: ["Each team gets one guess per round."],
+        }
+      );
+    }
+
+    throw error;
+  }
 
   revalidatePath(`/player/games/${gameId}`);
   revalidatePath(`/player/lobby/${gameId}`);
