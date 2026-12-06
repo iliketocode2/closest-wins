@@ -237,7 +237,14 @@ export function QuestionEditor({
         </div>
       </form>
 
-      <form action={deleteQuestionById}>
+      <form
+        action={deleteQuestionById}
+        onSubmit={(event) => {
+          if (!window.confirm("Delete this question and all of its guesses?")) {
+            event.preventDefault();
+          }
+        }}
+      >
         <SubmitButton
           pendingLabel="Deleting..."
           className="min-h-11 w-full rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-700 sm:w-auto"

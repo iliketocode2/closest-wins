@@ -5,6 +5,15 @@
 import { endGameSession, resetGameSession } from "@/app/admin/actions";
 import { SubmitButton } from "@/components/admin/submit-button";
 
+// Cancels the form's server action unless the host confirms.
+function confirmFirst(message: string) {
+  return (event: React.FormEvent<HTMLFormElement>) => {
+    if (!window.confirm(message)) {
+      event.preventDefault();
+    }
+  };
+}
+
 type GameSessionControlsProps = {
   gameId: string;
   gameStatus: string;
@@ -31,6 +40,9 @@ export function GameSessionControls({
       <div className="mt-4 grid gap-3 md:grid-cols-2">
         <form
           action={endGameSessionById}
+          onSubmit={confirmFirst(
+            "End the game now? It will be marked as completed."
+          )}
           className="rounded-2xl border border-amber-200 bg-amber-50 p-4"
         >
           <p className="text-sm font-semibold text-stone-950">End game</p>
@@ -49,6 +61,9 @@ export function GameSessionControls({
 
         <form
           action={resetGameSessionById}
+          onSubmit={confirmFirst(
+            "Reset wipes ALL guesses and scores for this game. Continue?"
+          )}
           className="rounded-2xl border border-sky-200 bg-sky-50 p-4"
         >
           <p className="text-sm font-semibold text-stone-950">Reset game</p>
