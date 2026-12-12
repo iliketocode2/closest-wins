@@ -1,12 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { signInWithSession } from "./helpers/auth";
+import { joinAsTeam } from "./helpers/join";
 import {
-  addPlayerToTeam,
   addQuestionsToGame,
   createGameForAdmin,
   createPresetTeamForGame,
-  createTeamForPlayer,
   ensureUser,
+  prisma,
 } from "./helpers/db";
 
 test("admin empty states and validation errors are visible where the admin works", async ({
@@ -49,33 +49,16 @@ test("admin empty states and validation errors are visible where the admin works
   ).toBeVisible();
 });
 
-test("player empty states, invalid join codes, and preset team requirements are visible", async ({
+test("join page shows invalid codes, missing teams, and requires a team choice", async ({
   page,
 }) => {
-  await ensureUser({
-    email: "empty-player@closestwins.com",
-    name: "Empty Player",
-    role: "PLAYER",
-  });
   await ensureUser({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
   });
-  await signInWithSession(page, {
-    email: "empty-player@closestwins.com",
-    name: "Empty Player",
-    role: "PLAYER",
-  });
 
-  await page.goto("/player");
-  await expect(
-    page.getByText(
-      "No active game pages yet. Join a game above to create your first team home."
-    )
-  ).toBeVisible();
-
-  await page.goto("/player?joinCode=BAD000");
+  await page.goto("/?code=BAD000");
   await expect(page.getByText("No game matched BAD000.")).toBeVisible();
 
   const game = await createGameForAdmin({
@@ -83,25 +66,22 @@ test("player empty states, invalid join codes, and preset team requirements are 
     title: `Preset team game ${Date.now()}`,
   });
 
-  await page.goto(`/player?joinCode=${game.joinCode}`);
+  await page.goto(`/join/${game.joinCode}`);
   await expect(
     page.getByText(
-      "The host has not added any preset teams yet. Ask them to add team names before you join."
+      "The host has not added any teams yet. Ask them to add team names before you join."
     )
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Join team" })).toBeDisabled();
 
-  const presetTeam = await createPresetTeamForGame({
-    gameId: game.id,
-    teamName: "Shared Team",
-  });
+  await createPresetTeamForGame({ gameId: game.id, teamName: "Shared Team" });
 
-  await page.goto(`/player?joinCode=${game.joinCode}`);
+  await page.goto(`/join/${game.joinCode}`);
+  // No team picked yet: the browser blocks the submit and we stay put.
   await page.getByRole("button", { name: "Join team" }).click();
-  await expect(
-    page.getByText("Choose one of the host's preset teams.")
-  ).toBeVisible();
+  await expect(page).toHaveURL(`/?code=${game.joinCode}`);
 
-  await page.getByLabel("Available teams").selectOption(presetTeam.id);
+  await page.getByRole("radio", { name: "Shared Team" }).check();
   await page.getByRole("button", { name: "Join team" }).click();
   await page.waitForURL(new RegExp(`/player/games/${game.id}`));
 });
@@ -113,21 +93,6 @@ test("player pages show waiting, duplicate-guess, and round-closed error states"
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await ensureUser({
-    email: "captain@closestwins.com",
-    name: "Captain Player",
-    role: "PLAYER",
-  });
-  await ensureUser({
-    email: "teammate@closestwins.com",
-    name: "Teammate Player",
-    role: "PLAYER",
-  });
-  await ensureUser({
-    email: "late-player@closestwins.com",
-    name: "Late Player",
-    role: "PLAYER",
   });
 
   const game = await createGameForAdmin({
@@ -141,22 +106,8 @@ test("player pages show waiting, duplicate-guess, and round-closed error states"
       explanation: "There are eight recognized planets.",
     },
   ]);
-
-  const alphaTeam = await createTeamForPlayer({
-    gameId: game.id,
-    userEmail: "captain@closestwins.com",
-    teamName: "Alpha Team",
-  });
-  await addPlayerToTeam({
-    gameId: game.id,
-    teamId: alphaTeam.id,
-    userEmail: "teammate@closestwins.com",
-  });
-  await createTeamForPlayer({
-    gameId: game.id,
-    userEmail: "late-player@closestwins.com",
-    teamName: "Beta Team",
-  });
+  await createPresetTeamForGame({ gameId: game.id, teamName: "Alpha Team" });
+  await createPresetTeamForGame({ gameId: game.id, teamName: "Beta Team" });
 
   const adminContext = await browser.newContext();
   const captainContext = await browser.newContext();
@@ -172,25 +123,11 @@ test("player pages show waiting, duplicate-guess, and round-closed error states"
     name: "Closest Wins Admin",
     role: "ADMIN",
   });
-  await signInWithSession(captainPage, {
-    email: "captain@closestwins.com",
-    name: "Captain Player",
-    role: "PLAYER",
-  });
-  await signInWithSession(teammatePage, {
-    email: "teammate@closestwins.com",
-    name: "Teammate Player",
-    role: "PLAYER",
-  });
-  await signInWithSession(latePage, {
-    email: "late-player@closestwins.com",
-    name: "Late Player",
-    role: "PLAYER",
-  });
 
-  await captainPage.goto(`/player/games/${game.id}`);
-  await teammatePage.goto(`/player/games/${game.id}`);
-  await latePage.goto(`/player/games/${game.id}`);
+  // Two phones on the same team share it; a third phone joins another team.
+  await joinAsTeam(captainPage, game.joinCode, "Alpha Team");
+  await joinAsTeam(teammatePage, game.joinCode, "Alpha Team");
+  await joinAsTeam(latePage, game.joinCode, "Beta Team");
 
   await expect(
     captainPage.getByRole("heading", { name: "Waiting for the next round" })
@@ -206,13 +143,18 @@ test("player pages show waiting, duplicate-guess, and round-closed error states"
   await captainPage.reload();
   await teammatePage.reload();
   await latePage.reload();
+
+  // Typing into a field pauses auto-refresh, so fill before the other
+  // device acts and the form can't be swapped out mid-test.
+  await teammatePage.getByLabel("Team guess").fill("9");
+  await latePage.getByLabel("Team guess").fill("10");
+
   await captainPage.getByLabel("Team guess").fill("7");
   await captainPage.getByRole("button", { name: "Submit guess" }).click();
   await expect(
     captainPage.getByText("Submitted 7 for Alpha Team in round 1.")
   ).toBeVisible();
 
-  await teammatePage.getByLabel("Team guess").fill("9");
   await teammatePage.getByRole("button", { name: "Submit guess" }).click();
   await expect(
     teammatePage.getByText("Your team already submitted 7 for this round.")
@@ -223,8 +165,16 @@ test("player pages show waiting, duplicate-guess, and round-closed error states"
     .filter({ hasText: "Question 1" })
     .getByRole("button", { name: "Close round" })
     .click();
+  await expect
+    .poll(async () => {
+      const question = await prisma.question.findFirstOrThrow({
+        where: { gameId: game.id },
+        select: { status: true },
+      });
+      return question.status;
+    })
+    .toBe("CLOSED");
 
-  await latePage.getByLabel("Team guess").fill("10");
   await latePage.getByRole("button", { name: "Submit guess" }).click();
   await expect(
     latePage.getByText("That round is no longer accepting guesses.")

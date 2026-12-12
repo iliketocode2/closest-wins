@@ -375,11 +375,10 @@ test("non-admin users are redirected away from admin question management", async
   });
 
   await page.goto(`/admin/games/${game.id}`);
-  await page.waitForURL("/player");
+  // Non-admins have nothing to manage; they're sent to the join page.
+  await page.waitForURL("/");
 
   await expect(
-    page.getByRole("heading", {
-      name: "Create your team and head into the game.",
-    })
+    page.getByRole("heading", { name: "Join the game" })
   ).toBeVisible();
 });

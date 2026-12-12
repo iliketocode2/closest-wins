@@ -1,9 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { signInWithSession } from "./helpers/auth";
+import { joinAsTeam } from "./helpers/join";
 import {
   addQuestionsToGame,
   createGameForAdmin,
-  createTeamForPlayer,
+  createPresetTeamForGame,
   ensureUser,
   prisma,
 } from "./helpers/db";
@@ -33,76 +34,26 @@ async function callAuthorizationProbe(
   }, body);
 }
 
-test("signed-out users are redirected away from protected nested routes", async ({
+test("signed-out visitors need sign-in for admin pages; player pages without a team go to the join page", async ({
   page,
 }) => {
   await page.goto("/admin");
   await page.waitForURL("/sign-in");
 
   await page.goto("/player/games/not-a-real-game");
-  await page.waitForURL("/sign-in");
+  await page.waitForURL("/");
 
   await page.goto("/player/lobby/not-a-real-game");
-  await page.waitForURL("/sign-in");
+  await page.waitForURL("/");
 });
 
-test("admins are redirected away from player-only routes and players are redirected away from admin-only routes", async ({
-  browser,
+test("a team device cannot open another game's pages or membership", async ({
+  page,
 }) => {
   await ensureUser({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await ensureUser({
-    email: "user@closestwins.com",
-    name: "Demo User",
-    role: "PLAYER",
-  });
-
-  const adminContext = await browser.newContext();
-  const playerContext = await browser.newContext();
-  const adminPage = await adminContext.newPage();
-  const playerPage = await playerContext.newPage();
-
-  await signInWithSession(adminPage, {
-    email: "admin@closestwins.com",
-    name: "Closest Wins Admin",
-    role: "ADMIN",
-  });
-  await signInWithSession(playerPage, {
-    email: "user@closestwins.com",
-    name: "Demo User",
-    role: "PLAYER",
-  });
-
-  await adminPage.goto("/player");
-  await adminPage.waitForURL("/admin");
-
-  await playerPage.goto("/admin");
-  await playerPage.waitForURL("/player");
-
-  await adminContext.close();
-  await playerContext.close();
-});
-
-test("players cannot access another game's pages or membership-protected mutations", async ({
-  browser,
-}) => {
-  await ensureUser({
-    email: "admin@closestwins.com",
-    name: "Closest Wins Admin",
-    role: "ADMIN",
-  });
-  await ensureUser({
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
-  });
-  await ensureUser({
-    email: "player.two@closestwins.com",
-    name: "Player Two",
-    role: "PLAYER",
   });
 
   const gameOne = await createGameForAdmin({
@@ -121,43 +72,28 @@ test("players cannot access another game's pages or membership-protected mutatio
       explanation: "Only team members should reach this round.",
     },
   ]);
-  await createTeamForPlayer({
+  await createPresetTeamForGame({ gameId: gameOne.id, teamName: "Alpha Team" });
+  await createPresetTeamForGame({ gameId: gameTwo.id, teamName: "Beta Team" });
+
+  await joinAsTeam(page, gameOne.joinCode, "Alpha Team");
+
+  await page.goto(`/player/games/${gameTwo.id}`);
+  await page.waitForURL("/");
+
+  await page.goto(`/player/lobby/${gameTwo.id}`);
+  await page.waitForURL("/");
+
+  const ownProbe = await callAuthorizationProbe(page, {
+    intent: "player-membership",
     gameId: gameOne.id,
-    userEmail: "player.one@closestwins.com",
-    teamName: "Alpha Team",
   });
-  await createTeamForPlayer({
-    gameId: gameTwo.id,
-    userEmail: "player.two@closestwins.com",
-    teamName: "Beta Team",
-  });
+  expect(ownProbe.status).toBe(200);
 
-  const playerContext = await browser.newContext();
-  const playerPage = await playerContext.newPage();
-
-  await signInWithSession(playerPage, {
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
-  });
-
-  await playerPage.goto(`/player/games/${gameTwo.id}`);
-  await expect(
-    playerPage.getByText("You do not have access to this game page.")
-  ).toBeVisible();
-
-  await playerPage.goto(`/player/lobby/${gameTwo.id}`);
-  await expect(
-    playerPage.getByText("You cannot open this lobby.")
-  ).toBeVisible();
-
-  const membershipProbe = await callAuthorizationProbe(playerPage, {
+  const foreignProbe = await callAuthorizationProbe(page, {
     intent: "player-membership",
     gameId: gameTwo.id,
   });
-  expect(membershipProbe.status).toBe(404);
-
-  await playerContext.close();
+  expect(foreignProbe.status).toBe(404);
 });
 
 test("admins cannot mutate another admin's game or question set by ID", async ({

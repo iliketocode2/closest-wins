@@ -107,9 +107,21 @@ export async function cleanupE2ETestData() {
     }),
   ]);
 
+  // Each team gets a hidden "team user". Once the test games above are gone,
+  // remove team users left without any membership. Never delete team users
+  // that still belong to a game: their guesses would cascade with them.
+  const orphanedTeamUsers = await prisma.user.deleteMany({
+    where: {
+      email: { endsWith: "@teams.closest-wins.invalid" },
+      teamMemberships: { none: {} },
+      guesses: { none: {} },
+      captainedTeams: { none: {} },
+    },
+  });
+
   return {
     deletedGames: gameIdsToDelete.length,
-    deletedUsers: userIdsToDelete.length,
+    deletedUsers: userIdsToDelete.length + orphanedTeamUsers.count,
   };
 }
 

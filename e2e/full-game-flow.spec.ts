@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { getScoreboard } from "../src/lib/gameplay";
 import { signInWithSession } from "./helpers/auth";
+import { joinAsTeam } from "./helpers/join";
 import {
   addQuestionsToGame,
   createGameForAdmin,
@@ -9,12 +10,13 @@ import {
   prisma,
 } from "./helpers/db";
 
-async function joinGame(page: Page, joinCode: string, teamName: string) {
-  await page.goto(`/player?joinCode=${joinCode}`);
-  await expect(page.getByText("Game found")).toBeVisible();
-  await page.getByLabel("Available teams").selectOption({ label: teamName });
-  await page.getByRole("button", { name: "Join team" }).click();
-  await page.waitForURL(new RegExp(`/player/games/.+`));
+// Players have no accounts: a device joins by picking a team on /join/<CODE>.
+const joinGame = joinAsTeam;
+
+// "N round win(s)" also appears in the revealed-answer panel's preview, so
+// scope standings assertions to the scoreboard's per-team rows.
+function getStandingsSection(page: Page) {
+  return page.locator("article").filter({ hasText: "Points" });
 }
 
 function getQuestionCard(page: Page, questionNumber: number) {
@@ -30,11 +32,6 @@ test("single-round gameplay flows from join to reveal and completion", async ({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await ensureUser({
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
   });
 
   const game = await createGameForAdmin({
@@ -63,11 +60,6 @@ test("single-round gameplay flows from join to reveal and completion", async ({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await signInWithSession(playerGamePage, {
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
   });
 
   await joinGame(playerGamePage, game.joinCode, "Alpha Team");
@@ -149,7 +141,9 @@ test("single-round gameplay flows from join to reveal and completion", async ({
   await expect(
     playerLobbyPage.getByText("Closest guess: 58 (off by 2)")
   ).toBeVisible();
-  await expect(playerGamePage.getByText("1 round win")).toBeVisible();
+  await expect(
+    getStandingsSection(playerGamePage).getByText("1 round win")
+  ).toBeVisible();
 
   const persistedGame = await prisma.game.findUniqueOrThrow({
     where: { id: game.id },
@@ -192,16 +186,6 @@ test("multi-round gameplay handles ties and ends with a completed scoreboard", a
     name: "Closest Wins Admin",
     role: "ADMIN",
   });
-  await ensureUser({
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
-  });
-  await ensureUser({
-    email: "player.two@closestwins.com",
-    name: "Player Two",
-    role: "PLAYER",
-  });
 
   const game = await createGameForAdmin({
     adminEmail: "admin@closestwins.com",
@@ -240,16 +224,6 @@ test("multi-round gameplay handles ties and ends with a completed scoreboard", a
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await signInWithSession(playerOneGamePage, {
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
-  });
-  await signInWithSession(playerTwoGamePage, {
-    email: "player.two@closestwins.com",
-    name: "Player Two",
-    role: "PLAYER",
   });
 
   await joinGame(playerOneGamePage, game.joinCode, "Alpha Team");
@@ -313,8 +287,12 @@ test("multi-round gameplay handles ties and ends with a completed scoreboard", a
   await expect(
     playerOneGamePage.getByText(/Winners?: .*Alpha Team.*Beta Team/)
   ).toBeVisible();
-  await expect(playerOneLobbyPage.getByText("1 round win")).toHaveCount(2);
-  await expect(playerTwoGamePage.getByText("1 round win")).toHaveCount(2);
+  await expect(
+    getStandingsSection(playerOneLobbyPage).getByText("1 round win")
+  ).toHaveCount(2);
+  await expect(
+    getStandingsSection(playerTwoGamePage).getByText("1 round win")
+  ).toHaveCount(2);
 
   await getQuestionCard(adminPage, 2)
     .getByRole("button", { name: "Open round" })
@@ -464,11 +442,6 @@ test("admin can explicitly end and reset a game session", async ({
     name: "Closest Wins Admin",
     role: "ADMIN",
   });
-  await ensureUser({
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
-  });
 
   const game = await createGameForAdmin({
     adminEmail: "admin@closestwins.com",
@@ -495,11 +468,6 @@ test("admin can explicitly end and reset a game session", async ({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
     role: "ADMIN",
-  });
-  await signInWithSession(playerPage, {
-    email: "player.one@closestwins.com",
-    name: "Player One",
-    role: "PLAYER",
   });
 
   await joinGame(playerPage, game.joinCode, "Alpha Team");

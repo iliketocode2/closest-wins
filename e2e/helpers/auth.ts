@@ -10,27 +10,24 @@ type E2ESessionInput = {
   role: "ADMIN" | "PLAYER";
 };
 
-export async function signInFromPage(
-  page: Page,
-  buttonName: "Continue as demo admin" | "Continue as demo player"
-) {
+export async function signInFromPage(page: Page) {
   await page.goto("/sign-in");
-  await page.getByRole("button", { name: buttonName }).click();
-  await page.waitForURL(/\/(admin|player)$/);
+  await page.getByRole("button", { name: "Continue as demo admin" }).click();
+  await page.waitForURL(/\/admin$/);
 }
 
-export async function createPlayerTestAccount(
+export async function createHostTestAccount(
   page: Page,
   input: Pick<E2ESessionInput, "email" | "name">
 ) {
   await page.goto("/sign-up");
-  await page.getByLabel("Player name").fill(input.name);
-  await page.getByLabel("Player email").fill(input.email);
-  await page
-    .getByRole("button", { name: "Create player test account" })
-    .click();
-  await page.waitForURL("/player");
+  await page.getByLabel("Host name").fill(input.name);
+  await page.getByLabel("Host email").fill(input.email);
+  await page.getByRole("button", { name: "Create host test account" }).click();
+  await page.waitForURL("/admin");
 }
+
+// Hosts sign in with a test session. Players never sign in (see join.ts).
 
 export async function signInWithSession(page: Page, input: E2ESessionInput) {
   await page.context().addCookies([
@@ -44,8 +41,14 @@ export async function signInWithSession(page: Page, input: E2ESessionInput) {
     },
   ]);
 
+  // Destructive admin buttons ask for confirmation; accept it in tests.
+  if (input.role === "ADMIN") {
+    page.on("dialog", (dialog) => void dialog.accept());
+  }
+
   await page.goto("/dashboard");
-  await page.waitForURL(/\/(admin|player)$/);
+  // Admins land on /admin; a signed-in non-admin is sent to the join page.
+  await page.waitForURL(input.role === "ADMIN" ? /\/admin$/ : /\/$/);
 }
 
 export async function signOut(page: Page) {

@@ -1,23 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-test("landing page shows the public product messaging", async ({ page }) => {
+test("home page is the public join page with a host login link", async ({
+  page,
+}) => {
   await page.goto("/");
 
   await expect(
-    page.getByRole("heading", {
-      name: "Role-based access is now part of the app's core flow.",
-    })
+    page.getByRole("heading", { name: "Join the game" })
   ).toBeVisible();
-
-  await expect(
-    page.getByRole("link", {
-      name: "Sign in",
-    })
-  ).toBeVisible();
-
-  await expect(
-    page.getByRole("link", {
-      name: "Create account",
-    })
-  ).toBeVisible();
+  await expect(page.getByLabel("Game join code")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Find game" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Host login" })).toBeVisible();
 });
