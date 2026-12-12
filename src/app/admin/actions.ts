@@ -197,6 +197,7 @@ export async function createPresetTeam(
 
   revalidatePath(`/admin/games/${gameId}`);
   revalidatePath("/player");
+  revalidatePath("/");
 
   return {
     status: "success",
@@ -429,6 +430,7 @@ export async function deletePresetTeam(teamId: string) {
 
   revalidatePath(`/admin/games/${team.gameId}`);
   revalidatePath("/player");
+  revalidatePath("/");
 }
 
 async function moveQuestion(questionId: string, direction: "up" | "down") {

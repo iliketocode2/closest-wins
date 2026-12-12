@@ -74,12 +74,6 @@ export default async function AdminGamePage({
         select: {
           id: true,
           name: true,
-          captain: {
-            select: {
-              name: true,
-              email: true,
-            },
-          },
           _count: {
             select: {
               memberships: true,
@@ -186,7 +180,6 @@ export default async function AdminGamePage({
           teams={game.teams.map((team) => ({
             id: team.id,
             name: team.name,
-            captainName: team.captain?.name ?? team.captain?.email ?? null,
             memberCount: team._count.memberships,
             guessCount: team._count.guesses,
           }))}

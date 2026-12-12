@@ -13,7 +13,6 @@ type PresetTeamManagerProps = {
   teams: Array<{
     id: string;
     name: string;
-    captainName: string | null;
     memberCount: number;
     guessCount: number;
   }>;
@@ -92,11 +91,9 @@ export function PresetTeamManager({ gameId, teams }: PresetTeamManagerProps) {
                         {team.name}
                       </p>
                       <p className="text-sm text-stone-600">
-                        {team.memberCount} member
-                        {team.memberCount === 1 ? "" : "s"}
-                        {team.captainName
-                          ? ` · captain: ${team.captainName}`
-                          : " · waiting for the first player"}
+                        {team.memberCount > 0
+                          ? "Joined"
+                          : "Waiting for the team to join"}
                       </p>
                     </div>
                     <form action={deletePresetTeamById}>

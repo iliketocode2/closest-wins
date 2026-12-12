@@ -80,7 +80,9 @@ export default async function ProjectorScreenPage({
       <section className="flex flex-1 flex-col items-center justify-center gap-8 text-center">
         {!current ? (
           <>
-            <p className="text-4xl text-stone-400">Join at {host}/player</p>
+            <p className="text-4xl text-stone-400">
+              Join at {host}/join/{game.joinCode}
+            </p>
             <p className="font-mono text-[10rem] leading-none font-bold tracking-widest">
               {game.joinCode}
             </p>
