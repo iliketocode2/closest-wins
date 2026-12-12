@@ -18,13 +18,19 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   webServer: {
-    command: `npm run dev -- --port ${port}`,
+    // CI tests a production build: `next dev` compiles each route on first
+    // request, which made multi-browser tests time out on slower machines.
+    command: process.env.CI
+      ? `npm run build && npm run start -- --port ${port}`
+      : `npm run dev -- --port ${port}`,
     env: {
       ...process.env,
       E2E_TEST_MODE: "true",
     },
     url: baseURL,
     reuseExistingServer: false,
+    // Leave room for `next build` before the server starts in CI.
+    timeout: process.env.CI ? 300_000 : 120_000,
   },
   projects: [
     {

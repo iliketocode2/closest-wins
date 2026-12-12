@@ -28,6 +28,8 @@ function getQuestionCard(page: Page, questionNumber: number) {
 test("single-round gameplay flows from join to reveal and completion", async ({
   browser,
 }) => {
+  test.setTimeout(60_000);
+
   await ensureUser({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",

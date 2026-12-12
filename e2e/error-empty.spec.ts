@@ -89,6 +89,10 @@ test("join page shows invalid codes, missing teams, and requires a team choice",
 test("player pages show waiting, duplicate-guess, and round-closed error states", async ({
   browser,
 }) => {
+  // Four browser contexts (admin + three devices); needs more than 30s on a
+  // busy CI runner.
+  test.setTimeout(60_000);
+
   await ensureUser({
     email: "admin@closestwins.com",
     name: "Closest Wins Admin",
