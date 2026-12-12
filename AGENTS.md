@@ -67,8 +67,11 @@ Database:
 
 User management and authentication:
 
-- Clerk is the current authentication and user-management provider.
-- Clerk handles sign-in, sign-up, and session management.
+- Clerk is the authentication provider for hosts (admins) only: sign-in, sign-up, and session management for `/admin`.
+- Players do not have accounts. They join from `/` or `/join/<CODE>` by picking a preset team. Each team shares one hidden "team user" (`team-<teamId>@teams.closest-wins.invalid`), and each device remembers its team in an HMAC-signed `cw_player` cookie (see `src/lib/player-session.ts`).
+- The cookie signing key is `PLAYER_SESSION_SECRET` when set, otherwise derived from `CLERK_SECRET_KEY`. Never add a constant fallback key.
+- Player pages and actions must take the team from `requirePlayerSession()`, never from form fields.
+- `CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` and `CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` should be `/admin`, since `/` is the player join page.
 - Application-specific role and profile data may still live in PostgreSQL through Prisma.
 
 Deployment:

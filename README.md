@@ -16,11 +16,13 @@
 
 ### Authentication and access
 
-- `/sign-in` is the primary entry route for existing users
-- `/sign-up` creates new player accounts through Clerk
-- `/dashboard` redirects signed-in users by role
-- `/admin` is admin-only
-- `/player` is player-only
+- `/` is the public join page: players enter the join code and pick a team, with no account
+- `/join/<CODE>` is a shareable link (shown on the projector screen) that opens the join page with the code filled in
+- `/sign-in` and `/sign-up` are for hosts only, through Clerk; signed-in hosts land on `/admin`
+- `/admin` is admin-only; grant admin with `npm run db:make-admin -- host@example.com`
+- `/player/...` pages need a joined device, not an account
+
+Players are identified per team, not per person. Each team gets one hidden "team user" (email `team-<teamId>@teams.closest-wins.invalid`), created the first time a device joins it, and every device on that team acts as that user, so a team still gets one guess per round. A device remembers its team in an HMAC-signed, httpOnly `cw_player` cookie (24 hours), re-checked against the database on every request. The signing key is `PLAYER_SESSION_SECRET` if set, otherwise derived from `CLERK_SECRET_KEY`; rotating that key signs every device out. Anyone with the join code can pick any team. The cookie needs HTTPS or `localhost`, so use Vercel, `localhost`, or an HTTPS tunnel, not a plain `http://<LAN-IP>` address.
 
 ### Admin host flow
 
@@ -35,8 +37,9 @@ Admins can:
 
 Players can:
 
-- enter a join code to confirm the correct game
-- create a team or reopen a game they already joined
+- enter a join code (or open `/join/<CODE>`) and pick one of the host's preset teams, with no account
+- join the same team from several phones; the first guess each round counts for the team
+- switch teams with "Switch team"
 - use the player game page for guessing and standings
 - use the lobby page for team presence, shared waiting, and revealed answers
 
@@ -182,7 +185,7 @@ This also serves the app at [http://localhost:3000](http://localhost:3000).
 The Prisma seed script creates these local accounts:
 
 - Admin: `admin@closestwins.com` / `Admin123!`
-- Player: `user@closestwins.com` / `Player123!`
+- Player: `user@closestwins.com` / `Player123!` (no longer used: players join without an account)
 
 These accounts are useful for quick local verification after seeding. In Playwright test mode, the suite also provisions isolated session-based test users automatically.
 
@@ -310,11 +313,11 @@ These checks verify that required variables are present, avoid example placehold
 
 ## Role-based routes
 
-- `/sign-in` for existing users
-- `/sign-up` for new player accounts
+- `/` and `/join/<CODE>` for players joining a game (public)
+- `/sign-in` and `/sign-up` for hosts
 - `/admin` for admin-only access
-- `/player` for player-only access
-- `/dashboard` as the role-aware redirect entry point
+- `/player/...` for joined team devices
+- `/dashboard` as the role-aware redirect entry point (admins go to `/admin`, everyone else to `/`)
 
 ## Branch naming workflow
 
@@ -373,5 +376,6 @@ For Milestone 2, make sure production has:
 - `CLERK_SECRET_KEY`
 - `NEXT_PUBLIC_CLERK_SIGN_IN_URL`
 - `NEXT_PUBLIC_CLERK_SIGN_UP_URL`
-- `CLERK_SIGN_IN_FALLBACK_REDIRECT_URL`
-- `CLERK_SIGN_UP_FALLBACK_REDIRECT_URL`
+- `CLERK_SIGN_IN_FALLBACK_REDIRECT_URL` (set to `/admin`, because `/` is now the player join page)
+- `CLERK_SIGN_UP_FALLBACK_REDIRECT_URL` (set to `/admin`)
+- optional `PLAYER_SESSION_SECRET` to sign team cookies independently of the Clerk key
