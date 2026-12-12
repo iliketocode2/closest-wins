@@ -7,38 +7,29 @@ import { AutoRefresh } from "@/components/live/auto-refresh";
 import { RevealedAnswerPanel } from "@/components/player/revealed-answer-panel";
 import { ScoreboardPanel } from "@/components/player/scoreboard-panel";
 import { SubmitGuessForm } from "@/components/player/submit-guess-form";
-import { requireRole, syncDatabaseUser } from "@/lib/auth-guards";
 import { getQuestionWinners, getScoreboard } from "@/lib/gameplay";
+import { requirePlayerSession } from "@/lib/player-session";
 import { prisma } from "@/lib/prisma";
 
 export default async function PlayerGamePage({
   params,
-  searchParams,
 }: {
   params: Promise<{ gameId: string }>;
-  searchParams: Promise<{ status?: string | string[] }>;
 }) {
-  const session = await requireRole("PLAYER");
-  const player = await syncDatabaseUser(session);
   const { gameId } = await params;
-  const { status } = await searchParams;
-  const joinStatus = typeof status === "string" ? status : undefined;
+  // Devices that haven't joined this game are sent back to the join page.
+  const session = await requirePlayerSession(gameId);
 
   const membership = await prisma.teamMembership.findFirst({
     where: {
       gameId,
-      userId: player.id,
+      userId: session.userId,
     },
     select: {
       team: {
         select: {
           id: true,
           name: true,
-          _count: {
-            select: {
-              memberships: true,
-            },
-          },
         },
       },
       game: {
@@ -165,10 +156,7 @@ export default async function PlayerGamePage({
       eyebrow="Player game"
       title={membership.game.title}
       description="Track your team, submit guesses, and jump to the lobby when you need it."
-      userName={session.userName}
-      roleLabel="Player"
-      homeHref="/player"
-      homeLabel="Player page"
+      playerTeamName={membership.team.name}
       highlights={[
         `Team: ${membership.team.name}`,
         `Teams in game: ${membership.game._count.teams}`,
@@ -178,14 +166,6 @@ export default async function PlayerGamePage({
       <AutoRefresh intervalMs={4000} />
       <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="space-y-5">
-          {joinStatus === "already-joined" ? (
-            <section className="rounded-[1.75rem] border border-amber-200 bg-amber-50 p-5 text-sm leading-7 text-amber-900 sm:p-6">
-              You already joined this game with your current account, so we
-              brought you back to your existing team page instead of creating a
-              duplicate team.
-            </section>
-          ) : null}
-
           <section className="min-w-0 rounded-[1.75rem] border border-stone-200 bg-white p-5 sm:p-6">
             <p className="text-xs font-semibold tracking-[0.18em] text-stone-500 uppercase">
               Your team
@@ -203,9 +183,6 @@ export default async function PlayerGamePage({
                 <span className="font-mono break-all">
                   {membership.game.joinCode}
                 </span>
-              </div>
-              <div className="rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-sm text-stone-700">
-                Team members: {membership.team._count.memberships}
               </div>
             </div>
           </section>
@@ -234,7 +211,7 @@ export default async function PlayerGamePage({
           </p>
           <ul className="mt-4 space-y-3 text-sm leading-7 text-stone-700">
             <li className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
-              Visit the lobby to see the full list of participating teams.
+              Visit the lobby to see every team that has joined.
             </li>
             <li className="rounded-2xl border border-stone-200 bg-white px-4 py-3">
               This page updates automatically whenever the host opens, closes,
@@ -248,12 +225,6 @@ export default async function PlayerGamePage({
               style={{ color: "#fff" }}
             >
               Open lobby
-            </Link>
-            <Link
-              href="/player"
-              className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-stone-900/10 bg-white px-4 py-2 text-sm font-semibold text-stone-900 transition hover:bg-stone-100 sm:w-auto"
-            >
-              Back to player page
             </Link>
           </div>
 

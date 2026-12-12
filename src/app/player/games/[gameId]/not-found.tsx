@@ -6,11 +6,11 @@ export default function PlayerGameNotFound() {
     <RouteStateCard
       eyebrow="Player game not found"
       title="You do not have access to this game page."
-      description="This game may not exist anymore, or your account may not belong to a team in this session."
+      description="This game may not exist anymore, or this device has not joined a team in this game."
       primaryHref="/player"
       primaryLabel="Back to player page"
-      secondaryHref="/sign-in"
-      secondaryLabel="Sign in again"
+      secondaryHref="/"
+      secondaryLabel="Go to join page"
     />
   );
 }

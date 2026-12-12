@@ -6,11 +6,11 @@ export default function PlayerLobbyNotFound() {
     <RouteStateCard
       eyebrow="Lobby not found"
       title="You cannot open this lobby."
-      description="The lobby may have been removed, or your account may not be part of this game."
+      description="The lobby may have been removed, or this device has not joined this game."
       primaryHref="/player"
       primaryLabel="Back to player page"
-      secondaryHref="/sign-in"
-      secondaryLabel="Sign in again"
+      secondaryHref="/"
+      secondaryLabel="Go to join page"
     />
   );
 }

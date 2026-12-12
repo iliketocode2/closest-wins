@@ -1,10 +1,5 @@
-import { requireRole, syncDatabaseUser } from "@/lib/auth-guards";
+// Looks up a team membership; used by the Playwright authorization probe.
 import { prisma } from "@/lib/prisma";
-
-export async function requirePlayerDatabaseUser() {
-  const session = await requireRole("PLAYER");
-  return syncDatabaseUser(session);
-}
 
 export async function findPlayerMembership(gameId: string, userId: string) {
   const membership = await prisma.teamMembership.findUnique({

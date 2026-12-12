@@ -2,14 +2,17 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { UserButton } from "@clerk/nextjs";
+import { leaveGame } from "@/app/player/actions";
 import { isE2ETestModeEnabled } from "@/lib/test-mode";
 
 type DashboardShellProps = {
   eyebrow: string;
   title: string;
   description: string;
-  userName: string;
-  roleLabel: string;
+  userName?: string;
+  roleLabel?: string;
+  // Set on player pages: players have no account, only a team.
+  playerTeamName?: string;
   highlights: string[];
   sidebarTitle?: string;
   sidebarContent?: ReactNode;
@@ -24,6 +27,7 @@ export function DashboardShell({
   description,
   userName,
   roleLabel,
+  playerTeamName,
   highlights,
   sidebarTitle = "Overview",
   sidebarContent,
@@ -42,7 +46,9 @@ export function DashboardShell({
               {eyebrow}
             </p>
             <p className="mt-1 text-sm break-words text-stone-700">
-              Signed in as {userName} ({roleLabel}).
+              {playerTeamName
+                ? `Playing as ${playerTeamName}.`
+                : `Signed in as ${userName} (${roleLabel}).`}
             </p>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
@@ -55,7 +61,16 @@ export function DashboardShell({
               </Link>
             ) : null}
             <div className="inline-flex min-h-11 w-full items-center justify-center rounded-full border border-stone-900/10 bg-white px-3 py-2 sm:w-auto">
-              {showTestSignOut ? (
+              {playerTeamName ? (
+                <form action={leaveGame}>
+                  <button
+                    type="submit"
+                    className="min-h-9 rounded-full border border-stone-200 bg-white px-3 py-1 text-sm font-semibold text-stone-900 transition hover:bg-stone-100"
+                  >
+                    Switch team
+                  </button>
+                </form>
+              ) : showTestSignOut ? (
                 <form action="/api/test/session" method="post">
                   <input type="hidden" name="intent" value="sign-out" />
                   <button

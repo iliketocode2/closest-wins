@@ -4,9 +4,13 @@ import { Prisma } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import {
-  findPlayerMembership,
-  requirePlayerDatabaseUser,
-} from "@/lib/player-access";
+  clearPlayerSessionCookie,
+  ensureTeamMembership,
+  ensureTeamUser,
+  getPlayerSession,
+  requirePlayerSession,
+  setPlayerSessionCookie,
+} from "@/lib/player-session";
 import { prisma } from "@/lib/prisma";
 import {
   initialPlayerActionState,
@@ -38,7 +42,7 @@ function buildErrorState(
   };
 }
 
-export async function createTeam(
+export async function joinTeam(
   previousState: PlayerActionState = initialPlayerActionState,
   formData: FormData
 ): Promise<PlayerActionState> {
@@ -52,15 +56,12 @@ export async function createTeam(
     );
   }
 
-  const player = await requirePlayerDatabaseUser();
-
   const game = await prisma.game.findUnique({
     where: {
       joinCode,
     },
     select: {
       id: true,
-      title: true,
       status: true,
       teams: {
         where: {
@@ -69,7 +70,6 @@ export async function createTeam(
         select: {
           id: true,
           name: true,
-          captainId: true,
         },
         take: 1,
       },
@@ -82,80 +82,43 @@ export async function createTeam(
     });
   }
 
-  const existingMembership = await prisma.teamMembership.findUnique({
-    where: {
-      gameId_userId: {
-        gameId: game.id,
-        userId: player.id,
-      },
-    },
-    select: {
-      team: {
-        select: {
-          id: true,
-        },
-      },
-    },
-  });
-
-  if (existingMembership) {
-    redirect(`/player/games/${game.id}?status=already-joined`);
+  if (game.status === "COMPLETED") {
+    return buildErrorState("This game has already ended.");
   }
 
   const selectedTeam = game.teams[0];
 
   if (!selectedTeam) {
-    return buildErrorState("Choose one of the preset teams for this game.", {
-      teamId: ["Pick a valid preset team before joining."],
+    return buildErrorState("Choose one of the teams for this game.", {
+      teamId: ["Pick a team before joining."],
     });
   }
 
-  let team: { id: string } | null = null;
+  // Every device on a team acts as the team's shared user, so a second phone
+  // joining the same team simply reuses the existing membership.
+  const teamUser = await ensureTeamUser(selectedTeam);
+  await ensureTeamMembership({
+    gameId: game.id,
+    teamId: selectedTeam.id,
+    userId: teamUser.id,
+  });
+  await setPlayerSessionCookie({
+    userId: teamUser.id,
+    gameId: game.id,
+    teamId: selectedTeam.id,
+  });
 
-  try {
-    team = await prisma.$transaction(async (tx) => {
-      await tx.teamMembership.create({
-        data: {
-          gameId: game.id,
-          teamId: selectedTeam.id,
-          userId: player.id,
-        },
-      });
+  revalidatePath("/");
+  revalidatePath(`/player/lobby/${game.id}`);
+  revalidatePath(`/admin/games/${game.id}`);
+  redirect(`/player/games/${game.id}`);
+}
 
-      if (!selectedTeam.captainId) {
-        await tx.team.update({
-          where: {
-            id: selectedTeam.id,
-          },
-          data: {
-            captainId: player.id,
-          },
-        });
-      }
-
-      return tx.team.findUniqueOrThrow({
-        where: {
-          id: selectedTeam.id,
-        },
-        select: {
-          id: true,
-        },
-      });
-    });
-  } catch (error) {
-    // A double-tap can race past the membership check above. Keep redirect
-    // outside the catch because redirect() works by throwing.
-    if (!isUniqueViolation(error)) {
-      throw error;
-    }
-  }
-
-  if (!team) {
-    redirect(`/player/games/${game.id}?status=already-joined`);
-  }
-
-  revalidatePath("/player");
-  redirect(`/player/games/${game.id}?team=${team.id}`);
+// Forgets this device's team so it can join a different team or game.
+export async function leaveGame() {
+  const session = await getPlayerSession();
+  await clearPlayerSessionCookie();
+  redirect(session ? `/?code=${session.game.joinCode}` : "/");
 }
 
 export async function submitGuess(
@@ -174,8 +137,8 @@ export async function submitGuess(
     );
   }
 
-  const player = await requirePlayerDatabaseUser();
-  const membership = await findPlayerMembership(gameId, player.id);
+  // The team always comes from the verified cookie, never from the form.
+  const session = await requirePlayerSession(gameId);
 
   const question = await prisma.question.findFirst({
     where: {
@@ -197,7 +160,7 @@ export async function submitGuess(
     where: {
       questionId_teamId: {
         questionId: question.id,
-        teamId: membership.teamId,
+        teamId: session.teamId,
       },
     },
     select: {
@@ -218,8 +181,8 @@ export async function submitGuess(
     await prisma.guess.create({
       data: {
         questionId: question.id,
-        teamId: membership.teamId,
-        userId: player.id,
+        teamId: session.teamId,
+        userId: session.userId,
         value: guess,
       },
     });
@@ -242,6 +205,6 @@ export async function submitGuess(
 
   return {
     status: "success",
-    message: `Submitted ${guess} for ${membership.team.name} in round ${question.order}.`,
+    message: `Submitted ${guess} for ${session.teamName} in round ${question.order}.`,
   };
 }

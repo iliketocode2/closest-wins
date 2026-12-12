@@ -6,8 +6,8 @@ import { AutoRefresh } from "@/components/live/auto-refresh";
 import { ActiveQuestionPanel } from "@/components/player/active-question-panel";
 import { RevealedAnswerPanel } from "@/components/player/revealed-answer-panel";
 import { ScoreboardPanel } from "@/components/player/scoreboard-panel";
-import { requireRole, syncDatabaseUser } from "@/lib/auth-guards";
 import { getQuestionWinners, getScoreboard } from "@/lib/gameplay";
+import { requirePlayerSession } from "@/lib/player-session";
 import { prisma } from "@/lib/prisma";
 
 export default async function PlayerLobbyPage({
@@ -15,14 +15,14 @@ export default async function PlayerLobbyPage({
 }: {
   params: Promise<{ gameId: string }>;
 }) {
-  const session = await requireRole("PLAYER");
-  const player = await syncDatabaseUser(session);
   const { gameId } = await params;
+  // Devices that haven't joined this game are sent back to the join page.
+  const session = await requirePlayerSession(gameId);
 
   const membership = await prisma.teamMembership.findFirst({
     where: {
       gameId,
-      userId: player.id,
+      userId: session.userId,
     },
     select: {
       team: {
@@ -80,6 +80,10 @@ export default async function PlayerLobbyPage({
   if (!membership) {
     notFound();
   }
+
+  const joinedTeamCount = membership.game.teams.filter(
+    (team) => team._count.memberships > 0
+  ).length;
 
   const revealedQuestion = await prisma.question.findFirst({
     where: {
@@ -142,10 +146,9 @@ export default async function PlayerLobbyPage({
       eyebrow="Game lobby"
       title={membership.game.title}
       description="See who has joined and wait here for the next round to open."
-      userName={session.userName}
-      roleLabel="Player"
-      homeHref="/player"
-      homeLabel="Player page"
+      playerTeamName={membership.team.name}
+      homeHref={`/player/games/${membership.game.id}`}
+      homeLabel="Back to game"
       highlights={[
         `Team: ${membership.team.name}`,
         `Join code: ${membership.game.joinCode}`,
@@ -163,8 +166,8 @@ export default async function PlayerLobbyPage({
               {membership.team.name}
             </h2>
             <p className="mt-3 max-w-2xl text-base leading-8 text-stone-700">
-              Your team is checked in. Share the join code with teammates and
-              stay here while the host opens the round flow.
+              Your team is checked in. Teammates can join on their own phones
+              with the same code. Stay here while the host opens the next round.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <div className="rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-sm text-stone-700">
@@ -174,7 +177,7 @@ export default async function PlayerLobbyPage({
                 </span>
               </div>
               <div className="rounded-full border border-stone-200 bg-stone-50 px-4 py-2 text-sm text-stone-700">
-                Teams joined: {membership.game._count.teams}
+                Teams joined: {joinedTeamCount}
               </div>
             </div>
           </section>
@@ -204,10 +207,10 @@ export default async function PlayerLobbyPage({
             </li>
           </ul>
           <Link
-            href="/player"
+            href={`/player/games/${membership.game.id}`}
             className="mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-stone-900/10 bg-white px-4 py-2 text-sm font-semibold text-stone-900 transition hover:bg-stone-100 sm:w-auto"
           >
-            Back to player page
+            Back to game
           </Link>
         </section>
       </div>
@@ -223,7 +226,7 @@ export default async function PlayerLobbyPage({
             </h2>
           </div>
           <p className="text-sm text-stone-600">
-            {membership.game.teams.length} team
+            {joinedTeamCount} of {membership.game.teams.length} team
             {membership.game.teams.length === 1 ? "" : "s"} joined
           </p>
         </div>
@@ -247,8 +250,7 @@ export default async function PlayerLobbyPage({
                       {team.name}
                     </p>
                     <p className="text-sm text-stone-600">
-                      {team._count.memberships} member
-                      {team._count.memberships === 1 ? "" : "s"}
+                      {team._count.memberships > 0 ? "Joined" : "Waiting"}
                     </p>
                   </div>
                   {isCurrentTeam ? (

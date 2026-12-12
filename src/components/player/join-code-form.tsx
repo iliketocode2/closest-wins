@@ -6,7 +6,7 @@ type JoinCodeFormProps = {
 export function JoinCodeForm({ defaultJoinCode = "" }: JoinCodeFormProps) {
   return (
     <form
-      action="/player"
+      action="/"
       className="space-y-5 rounded-[1.75rem] border border-stone-900/10 bg-white p-5 shadow-[0_18px_60px_rgba(120,53,15,0.08)] sm:p-6"
     >
       <div className="space-y-2">
@@ -18,7 +18,7 @@ export function JoinCodeForm({ defaultJoinCode = "" }: JoinCodeFormProps) {
         </label>
         <input
           id="lookup-join-code"
-          name="joinCode"
+          name="code"
           type="text"
           maxLength={6}
           defaultValue={defaultJoinCode}
