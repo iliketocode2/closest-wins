@@ -13,13 +13,6 @@ const demoUsers = [
     label: "Continue as demo admin",
     redirectTo: "/admin",
   },
-  {
-    email: "user@closestwins.com",
-    name: "Demo User",
-    role: "PLAYER",
-    label: "Continue as demo player",
-    redirectTo: "/player",
-  },
 ] as const;
 
 export function TestAuthPanel({ mode }: TestAuthPanelProps) {
@@ -69,10 +62,11 @@ export function TestAuthPanel({ mode }: TestAuthPanelProps) {
       {isSignIn ? (
         <div className="rounded-[1.5rem] border border-stone-900/10 bg-stone-50 p-5">
           <p className="text-sm font-semibold text-stone-900">
-            Need a fresh player account?
+            Need a fresh host account?
           </p>
           <p className="mt-2 text-sm leading-7 text-stone-600">
-            Use the local sign-up form to create a brand-new player test user.
+            Use the local sign-up form to create a brand-new host test user.
+            Players don&apos;t sign in; they join from the home page.
           </p>
           <Link
             href="/sign-up"
@@ -83,22 +77,22 @@ export function TestAuthPanel({ mode }: TestAuthPanelProps) {
         </div>
       ) : (
         <form action="/api/test/session" method="post" className="space-y-4">
-          <input type="hidden" name="role" value="PLAYER" />
-          <input type="hidden" name="redirectTo" value="/player" />
+          <input type="hidden" name="role" value="ADMIN" />
+          <input type="hidden" name="redirectTo" value="/admin" />
 
           <div className="space-y-2">
             <label
               htmlFor="test-name"
               className="text-sm font-semibold tracking-[0.12em] text-stone-700 uppercase"
             >
-              Player name
+              Host name
             </label>
             <input
               id="test-name"
               name="name"
               type="text"
               required
-              placeholder="Player Test User"
+              placeholder="Host Test User"
               className="w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-base"
             />
           </div>
@@ -108,14 +102,14 @@ export function TestAuthPanel({ mode }: TestAuthPanelProps) {
               htmlFor="test-email"
               className="text-sm font-semibold tracking-[0.12em] text-stone-700 uppercase"
             >
-              Player email
+              Host email
             </label>
             <input
               id="test-email"
               name="email"
               type="email"
               required
-              placeholder="player+e2e@closestwins.com"
+              placeholder="host+e2e@closestwins.com"
               className="w-full rounded-2xl border border-stone-300 bg-white px-4 py-3 text-base"
             />
           </div>
@@ -125,7 +119,7 @@ export function TestAuthPanel({ mode }: TestAuthPanelProps) {
             className="inline-flex items-center justify-center rounded-full bg-stone-950 px-5 py-3 text-sm font-semibold text-white transition hover:bg-stone-800"
             style={{ color: "#fff" }}
           >
-            Create player test account
+            Create host test account
           </button>
         </form>
       )}

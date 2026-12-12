@@ -9,8 +9,8 @@ export default function NotFound() {
       description="The link may be outdated, the game may no longer exist, or your account may not have access to this route."
       primaryHref="/dashboard"
       primaryLabel="Go to dashboard"
-      secondaryHref="/sign-in"
-      secondaryLabel="Sign in again"
+      secondaryHref="/"
+      secondaryLabel="Go to join page"
     />
   );
 }

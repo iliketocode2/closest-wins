@@ -1,4 +1,4 @@
-// Renders the sign-in page for returning admins and players.
+// Renders the sign-in page for hosts. Players join without an account.
 import Link from "next/link";
 import { SignIn } from "@clerk/nextjs";
 import { TestAuthPanel } from "@/components/auth/test-auth-panel";
@@ -15,27 +15,25 @@ export default function SignInPage() {
         </p>
         <div className="space-y-4">
           <h1 className="text-3xl font-semibold tracking-[-0.04em] text-stone-950 sm:text-4xl">
-            Sign in to your Closest Wins workspace.
+            Host sign-in
           </h1>
           <p className="max-w-xl text-base leading-7 text-stone-700">
-            Use your account to open the right admin or player page for your
-            role.
+            Hosts sign in here to run games. Players don&apos;t need an account:
+            they join from the home page with the game code.
           </p>
         </div>
         <div className="rounded-[1.5rem] border border-stone-900/10 bg-stone-50 p-5">
-          <p className="text-sm font-semibold text-stone-900">
-            Need an account?
-          </p>
+          <p className="text-sm font-semibold text-stone-900">New host?</p>
           <p className="mt-2 text-sm leading-7 text-stone-600">
-            Create one through Clerk on the sign-up route, then return here any
-            time to sign back in.
+            Create an account, then ask an existing host to grant it admin
+            access.
           </p>
           <Link
             href="/sign-up"
             className="mt-4 inline-flex rounded-full bg-stone-950 px-4 py-2 text-sm font-semibold text-white transition hover:bg-stone-800"
             style={{ color: "#fff" }}
           >
-            Create a player account
+            Create a host account
           </Link>
         </div>
       </div>
@@ -47,7 +45,7 @@ export default function SignInPage() {
             path="/sign-in"
             routing="path"
             signUpUrl="/sign-up"
-            fallbackRedirectUrl="/"
+            fallbackRedirectUrl="/admin"
           />
         )}
       </div>

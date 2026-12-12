@@ -30,8 +30,8 @@ jobs:
       CLERK_SECRET_KEY: sk_test_ci_dummy_key
       NEXT_PUBLIC_CLERK_SIGN_IN_URL: /sign-in
       NEXT_PUBLIC_CLERK_SIGN_UP_URL: /sign-up
-      CLERK_SIGN_IN_FALLBACK_REDIRECT_URL: /
-      CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: /
+      CLERK_SIGN_IN_FALLBACK_REDIRECT_URL: /admin
+      CLERK_SIGN_UP_FALLBACK_REDIRECT_URL: /admin
       PLAYWRIGHT_PORT: 3100
     steps:
       - name: Check out repository

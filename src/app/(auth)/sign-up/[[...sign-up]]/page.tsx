@@ -1,4 +1,4 @@
-// Renders the sign-up page for creating new player accounts.
+// Renders the sign-up page for creating host accounts.
 import Link from "next/link";
 import { SignUp } from "@clerk/nextjs";
 import { TestAuthPanel } from "@/components/auth/test-auth-panel";
@@ -15,11 +15,11 @@ export default function SignUpPage() {
         </p>
         <div className="space-y-4">
           <h1 className="text-3xl font-semibold tracking-[-0.04em] text-stone-950 sm:text-4xl">
-            Register a player account in a few seconds.
+            Create a host account
           </h1>
           <p className="max-w-xl text-base leading-7 text-stone-700">
-            Create an account, finish verification if needed, and head straight
-            into the player flow.
+            Hosts need an account to run games. Players don&apos;t: they join
+            from the home page with the game code.
           </p>
         </div>
         <div className="rounded-[1.5rem] border border-stone-900/10 bg-stone-50 p-5">
@@ -46,7 +46,7 @@ export default function SignUpPage() {
             path="/sign-up"
             routing="path"
             signInUrl="/sign-in"
-            fallbackRedirectUrl="/"
+            fallbackRedirectUrl="/admin"
           />
         )}
       </div>

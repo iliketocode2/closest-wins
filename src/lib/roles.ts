@@ -1,7 +1,8 @@
 export type AppRole = "ADMIN" | "PLAYER";
 
 export function getDashboardHref(role: AppRole) {
-  return role === "ADMIN" ? "/admin" : "/player";
+  // Players don't sign in; a signed-in non-admin is sent to the join page.
+  return role === "ADMIN" ? "/admin" : "/";
 }
 
 export function isAdminRole(role: string | undefined): role is "ADMIN" {
